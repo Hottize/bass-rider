@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rider Stand</title>
+<style>
+  html,body{margin:0;height:100%;background:#9cc8f0;overflow:hidden;font-family:"Courier New",monospace;font-weight:bold;color:#fff}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated}
+  #ui{position:fixed;left:12px;top:12px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 24px)}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .row b{min-width:84px;text-shadow:1px 1px 0 #123}
+  button{font:inherit;font-size:13px;padding:5px 9px;border:0;background:rgba(18,10,42,.7);color:#fff;cursor:pointer;text-transform:uppercase}
+  button.on{background:#ffd24a;color:#1a0a30}
+  #hint{position:fixed;left:12px;bottom:10px;font-size:12px;text-shadow:1px 1px 0 #123}
+  #custom{position:fixed;right:12px;top:12px;width:250px;max-height:calc(100vh - 24px);overflow:auto;background:rgba(18,10,42,.78);padding:10px 12px;box-sizing:border-box;font-size:12px}
+  #custom h3{margin:0 0 8px;font-size:14px;color:#ffd24a;text-transform:uppercase}
+  #custom label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0}
+  #custom input[type=color]{width:46px;height:24px;border:0;padding:0;background:none;cursor:pointer}
+  #custom select{font:inherit;font-size:12px;background:#2a1d55;color:#fff;border:0;padding:3px}
+  #custom .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  @media (max-width:700px){#custom{left:12px;right:12px;width:auto;top:auto;bottom:34px;max-height:42vh}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div class="row" id="looks"><b>Rider</b></div>
+  <div class="row" id="poses"><b>Motion</b></div>
+  <div class="row" id="views"><b>Camera</b></div>
+  <div class="row"><b>Display</b><button id="px" class="on">480p</button></div>
+</div>
+<div id="custom"><h3>Custom rider</h3><div id="cf"></div>
+  <div class="btns"><button id="base">Start from current</button><button id="play">Play as custom</button><button id="back">Back to game</button></div></div>
+<div id="hint">Drag to orbit, scroll to zoom. Bass Rider rider stand.</div>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { createRider, LOOKS } from './rider.js';
+import { makeFoliage, LENSES, BOARD_ARTS } from './art.js';
+
+THREE.ColorManagement.enabled = false;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0.62, 0.8, 0.98);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+
+// тот же вид, что в игре: освещение по вершинам, вырезка по альфе, 16-битный дизеринг
+const L = new THREE.Vector3(-0.35, 0.85, 0.4).normalize();
+const mkMat = (tex) => new THREE.ShaderMaterial({
+  uniforms: { uTex: { value: tex }, uLight: { value: L } }, vertexColors: true,
+  vertexShader: `uniform vec3 uLight; varying vec3 vC; varying vec2 vU;
+    void main(){ vec3 n = normalize(normalMatrix * normal); vec3 l = normalize((viewMatrix * vec4(uLight, 0.0)).xyz);
+      vC = color * (0.62 + 0.38 * max(dot(n, l), 0.0)); vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D uTex; varying vec3 vC; varying vec2 vU;
+    float b2(vec2 v){ return 2.0*v.x + 3.0*v.y - 4.0*v.x*v.y; }
+    float bayer4(vec2 p){ vec2 q = mod(floor(p), 4.0); return (4.0*b2(mod(q,2.0)) + b2(floor(q/2.0))) / 16.0; }
+    void main(){ vec4 t = texture2D(uTex, vU); if (t.a < bayer4(gl_FragCoord.xy) * 0.94 + 0.04) discard;
+      vec3 c = vC * t.rgb; c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.2);
+      c = floor(c * vec3(31.0, 63.0, 31.0) + bayer4(gl_FragCoord.xy)) / vec3(31.0, 63.0, 31.0); gl_FragColor = vec4(c, 1.0); }`,
+});
+
+// окружение: снег и пара елей для масштаба
+const snowTex = new THREE.TextureLoader().load('textures/snow.png'); snowTex.wrapS = snowTex.wrapT = THREE.RepeatWrapping;
+const gg = new THREE.PlaneGeometry(200, 200, 1, 1); gg.rotateX(-Math.PI / 2);
+gg.setAttribute('color', new THREE.Float32BufferAttribute(new Array(gg.attributes.position.count * 3).fill(1), 3));
+gg.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 30; });
+scene.add(new THREE.Mesh(gg, mkMat(snowTex)));
+const F = makeFoliage(), fm = mkMat(F.tex);
+for (const [x, z, s] of [[-9, -14, 1.2], [8, -18, 1.4], [14, 4, 1.1], [-14, 6, 1.3]]) { const m = new THREE.Mesh(F.G.pineA, fm); m.position.set(x, 0, z); m.scale.setScalar(s); scene.add(m); }
+
+let R = null, lookKey = 'red';
+const holder = new THREE.Group(); holder.scale.setScalar(1.3); holder.rotation.order = 'YXZ'; scene.add(holder);
+// конструктор: свой персонаж хранится в браузере и доступен в игре через ?rider=custom
+const KEY = 'jungleRacer.customRider';
+let custom = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } })() || { ...LOOKS.red, name: 'Custom' };
+const saveCustom = () => { try { localStorage.setItem(KEY, JSON.stringify(custom)); } catch (e) { /* хранилище недоступно */ } };
+function dispose(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.uniforms?.uTex?.value?.dispose(); o.material.dispose(); } }); }
+function setLook(k) { lookKey = k; if (R) { holder.remove(R.group); dispose(R.group); } R = createRider(mkMat, k === 'custom' ? custom : LOOKS[k]); holder.add(R.group); mark('looks', k); }
+const FIELDS = [['jacket', 'Jacket'], ['jacket2', 'Shoulders & hood'], ['pants', 'Pants'], ['beanie', 'Beanie'], ['gloves', 'Gloves'], ['fur', 'Hood fur'], ['hair', 'Hair'], ['skin', 'Skin'], ['board1', 'Board base'], ['board2', 'Graphic color']];
+const cf = document.getElementById('cf');
+const sel = (key, label, opts) => { const l = document.createElement('label'); l.textContent = label; const s = document.createElement('select'); s.dataset.k = key;
+  for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); } l.appendChild(s); cf.appendChild(l); return s; };
+sel('body', 'Body', [['m', 'Male'], ['f', 'Female']]);
+for (const [k, label] of FIELDS) { const l = document.createElement('label'); l.textContent = label; const i = document.createElement('input'); i.type = 'color'; i.dataset.k = k; l.appendChild(i); cf.appendChild(l); }
+sel('lens', 'Goggle lens', Object.entries(LENSES).map(([k, v]) => [k, v.name]));
+sel('boardArt', 'Board art', Object.entries(BOARD_ARTS));
+{ const l = document.createElement('label'); l.textContent = 'Board text'; const i = document.createElement('input'); i.type = 'text'; i.maxLength = 16; i.dataset.k = 'boardText';
+  i.style.cssText = 'width:120px;font:inherit;font-size:12px;background:#2a1d55;color:#fff;border:0;padding:3px;text-transform:uppercase'; l.appendChild(i); cf.appendChild(l); }
+{ const l = document.createElement('label'); l.textContent = 'Text color'; const i = document.createElement('input'); i.type = 'color'; i.dataset.k = 'boardTextColor'; l.appendChild(i); cf.appendChild(l); }
+function fillPanel() { cf.querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k; el.value = k === 'body' ? (custom.body === 'f' ? 'f' : 'm') : (custom[k] ?? (k === 'lens' ? 'fire' : k === 'boardArt' ? 'ridge' : k === 'boardText' ? 'BASS RIDER' : k === 'boardTextColor' ? '#ffffff' : '#888888')); }); }
+let rebuildT = 0;
+cf.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; custom = { ...custom, [k]: k === 'body' ? (e.target.value === 'f' ? 'f' : undefined) : e.target.value, name: 'Custom' };
+  delete custom.pantsDark; saveCustom(); clearTimeout(rebuildT); rebuildT = setTimeout(() => setLook('custom'), 150); });
+document.getElementById('base').onclick = () => { if (lookKey !== 'custom') { custom = { ...LOOKS[lookKey], name: 'Custom' }; delete custom.pantsDark; saveCustom(); fillPanel(); setLook('custom'); } };
+document.getElementById('back').onclick = () => { location.href = './?style=dc'; };
+document.getElementById('play').onclick = () => { saveCustom(); try { localStorage.setItem('jungleRacer.rider', 'custom'); } catch (e) { /* нет хранилища */ } location.href = './?style=dc'; };
+fillPanel();
+
+// движения: каждое — функция времени, отдаёт состояние для скелета
+const S = { carve: 0, air: false, grab: 0, spinV: 0, flipV: 0 };
+let pose = 'demo', pt = 0, y = 0, vy = 0, spin = 0, flip = 0;
+function jump(v = 9) { if (!S.air) { S.air = true; vy = v; } }
+const POSES = {
+  demo: ['Auto demo', (t) => { const c = t % 12; // едет → вправо → влево → прыжок с вращением → прыжок с сальто
+    S.carve = c < 2 ? 0 : c < 4 ? 1 : c < 6 ? -1 : 0; S.grab = 0;
+    if (c > 6.2 && c < 6.3) jump(); if (c > 9.2 && c < 9.3) jump();
+    S.spinV = S.air && c < 9 ? 7 : 0; S.flipV = S.air && c > 9 ? -6 : 0; }],
+  ride: ['Ride', () => { S.carve = 0; S.grab = 0; S.spinV = S.flipV = 0; }],
+  left: ['Turn ←', () => { S.carve = -1; S.spinV = S.flipV = 0; }],
+  right: ['Turn →', () => { S.carve = 1; S.spinV = S.flipV = 0; }],
+  slalom: ['Slalom', (t) => { S.carve = Math.sin(t * 2.2); S.spinV = S.flipV = 0; }],
+  jump: ['Jump', () => { S.carve = 0; S.grab = 0; S.spinV = S.flipV = 0; if (!S.air) jump(); }],
+  spin: ['Spin', () => { S.carve = 0; S.grab = 0; S.flipV = 0; S.spinV = S.air ? 7 : 0; if (!S.air) jump(); }],
+  flip: ['Flip', () => { S.carve = 0; S.grab = 0; S.spinV = 0; S.flipV = S.air ? -6.5 : 0; if (!S.air) jump(10); }],
+  grab: ['Grab', () => { S.carve = 0; S.spinV = S.flipV = 0; S.grab = 1; if (!S.air) jump(); }],
+};
+// камера: орбита вокруг персонажа
+let yaw = 0.0, pitch = 0.32, distC = 9, tyC = 0;
+const VIEWS = { back: ['Behind (game)', 0, 0.3, 10], face: ['Front', Math.PI / 2, 0.12, 7], spine: ['Back', -Math.PI / 2, 0.15, 7], nose: ['Nose', Math.PI, 0.15, 8], q34: ['3/4', 0.9, 0.22, 8], top: ['Top', 0, 1.2, 10], head: ['Head', Math.PI - 0.45, 0.05, 2.4, 2.85] };
+function setView(k) { [, yaw, pitch, distC, tyC = 0] = VIEWS[k]; mark('views', k); }
+
+const bar = (id, items, fn) => { const el = document.getElementById(id); for (const [k, label] of items) { const b = document.createElement('button'); b.textContent = label; b.dataset.k = k; b.onclick = () => fn(k); el.appendChild(b); } };
+const mark = (id, k) => document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+bar('looks', [...Object.entries(LOOKS).map(([k, v]) => [k, v.name]), ['custom', 'Custom']], setLook);
+bar('poses', Object.entries(POSES).map(([k, v]) => [k, v[0]]), (k) => { pose = k; pt = 0; mark('poses', k); });
+bar('views', Object.entries(VIEWS).map(([k, v]) => [k, v[0]]), setView);
+let lowRes = true; document.getElementById('px').onclick = (e) => { lowRes = !lowRes; e.target.classList.toggle('on', lowRes); resize(); };
+setLook('red'); mark('poses', 'demo'); setView('q34');
+
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY, yaw, pitch]; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', (e) => { if (!drag) return; yaw = drag[2] - (e.clientX - drag[0]) * 0.01; pitch = Math.max(-0.2, Math.min(1.4, drag[3] + (e.clientY - drag[1]) * 0.01)); });
+canvas.addEventListener('wheel', (e) => { distC = Math.max(3, Math.min(25, distC * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+
+function resize() { const h = lowRes ? 480 : innerHeight * devicePixelRatio; renderer.setSize(Math.round(h * innerWidth / innerHeight), h, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+function step(dt) {
+  pt += dt; POSES[pose][1](pt);
+  if (S.air) { vy -= 22 * dt; y += vy * dt; spin += S.spinV * dt; flip += S.flipV * dt;
+    if (y <= 0) { y = 0; S.air = false; spin = Math.round(spin / Math.PI) * Math.PI; flip = Math.round(flip / (2 * Math.PI)) * 2 * Math.PI; R.landed(1); if (pose !== 'demo') pt = -0.8; } }
+  else if (['jump', 'spin', 'flip', 'grab'].includes(pose) && pt > 0.6) jump(pose === 'flip' ? 10 : 9);
+  R.update(dt, S);
+  holder.position.y = y; holder.rotation.set(flip, spin, -S.carve * 0.12);
+  const cy = (tyC || 2) + y * 0.6;
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * distC, cy + Math.sin(pitch) * distC, Math.cos(yaw) * Math.cos(pitch) * distC);
+  camera.lookAt(0, cy, 0);
+}
+let last = performance.now();
+function frame(now) { step(Math.min(0.05, (now - last) / 1000)); last = now; renderer.render(scene, camera); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+// отладка: синхронный прогон кадров и выбор позы/вида
+window.S = { step(n = 30) { for (let i = 0; i < n; i++) step(1 / 60); renderer.render(scene, camera); }, pose(k) { pose = k; pt = 0; mark('poses', k); }, view: setView, look: setLook };
+</script>
+</body>
+</html>

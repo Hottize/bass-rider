@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Train model viewer</title>
+<style>html,body{margin:0;height:100%;background:#9ec3e6;overflow:hidden;font:13px system-ui;color:#123}
+#ui{position:fixed;left:10px;top:10px;background:#fffc;padding:8px 10px;border-radius:6px}
+button{margin:2px;padding:4px 8px}</style></head><body>
+<div id="ui">Drag: rotate · Wheel: zoom · Right-drag: pan<br>
+<button data-v="side">Side</button><button data-v="front">Nose</button><button data-v="back">Tail</button><button data-v="top">Top</button><button data-v="joint">Joint</button><button id="cars">Cars: 3</button></div>
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { trainCarGeo, CAR_L } from './train.js';
+THREE.ColorManagement.enabled = false;
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(devicePixelRatio); document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9ec3e6);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.1)); const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(30, 50, 20); sc.add(dl);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0xe8f0f8 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; sc.add(ground);
+const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const G = { head: trainCarGeo(1), mid: trainCarGeo(0), tail: trainCarGeo(-1) }, S = 1.35, Ysq = 0.68;
+const grp = new THREE.Group(); sc.add(grp);
+function build(n) { grp.clear(); // состав: голова спереди (-z), хвост сзади; игровой масштаб (приземистый)
+  const list = ['head', ...Array(Math.max(0, n - 2)).fill('mid'), 'tail'];
+  list.forEach((k, i) => { const m = new THREE.Mesh(G[k], mat); m.scale.set(S, S * Ysq, S); m.position.z = (i - (list.length - 1) / 2) * CAR_L * S; grp.add(m); });
+}
+let n = 3; build(n);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 1000);
+let az = 0.9, el = 0.25, dist = 70; const tgt = new THREE.Vector3(0, 2, 0);
+function upd() { cam.position.set(tgt.x + dist * Math.sin(az) * Math.cos(el), tgt.y + dist * Math.sin(el), tgt.z + dist * Math.cos(az) * Math.cos(el)); cam.lookAt(tgt); }
+const V = { side: [Math.PI / 2, 0.08, 75, 0], front: [2.6, 0.15, 30, 0, -28], back: [0.5, 0.15, 30, 0, 28], top: [Math.PI / 2, 1.5, 80, 0], joint: [0.7, 0.12, 22, 1] };
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const v = V[b.dataset.v]; [az, el, dist] = v; tgt.set(0, 2, v[4] || 0); if (v[3]) { n = 4; build(n); document.getElementById('cars').textContent = 'Cars: 4'; tgt.z = 0; } });
+document.getElementById('cars').onclick = e => { n = n >= 6 ? 2 : n + 1; build(n); e.target.textContent = 'Cars: ' + n; };
+let drag = 0, lx, ly; r.domElement.onpointerdown = e => { drag = e.button === 2 || e.shiftKey ? 2 : 1; lx = e.clientX; ly = e.clientY; r.domElement.setPointerCapture(e.pointerId); };
+r.domElement.onpointerup = () => drag = 0; r.domElement.oncontextmenu = e => e.preventDefault();
+r.domElement.onpointermove = e => { if (!drag) return; const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+  if (drag === 1) { az -= dx * 0.008; el = Math.max(-0.2, Math.min(1.5, el + dy * 0.006)); } else { const k = dist * 0.0015; tgt.x -= dx * k * Math.cos(az); tgt.z += dx * k * Math.sin(az); tgt.y += dy * k; } };
+r.domElement.onwheel = e => { e.preventDefault(); dist = Math.max(6, Math.min(300, dist * Math.exp(e.deltaY * 0.001))); };
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+window.V = { set(a, e, d, z = 0) { az = a; el = e; dist = d; tgt.z = z; } };
+(function loop() { upd(); r.render(sc, cam); requestAnimationFrame(loop); })();
+</script></body></html>
