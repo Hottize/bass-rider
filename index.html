@@ -16,9 +16,6 @@
     font-family:"Courier New",Courier,monospace;font-weight:bold;-webkit-user-select:none;user-select:none;touch-action:none}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
   .px{text-shadow:2px 2px 0 #1a0a30,-1px -1px 0 #1a0a30,2px -1px 0 #1a0a30,-1px 2px 0 #1a0a30;text-transform:uppercase;letter-spacing:2px}
-  #tz{position:fixed;left:30%;width:40%;top:0;bottom:0;display:none;flex-direction:column;justify-content:space-around;align-items:center;pointer-events:none;color:#fff;opacity:.16;font-size:clamp(22px,5vw,40px)}
-  #tz i{font-style:normal}
-  @media (pointer:coarse){#tz{display:flex}}
   #hud{position:fixed;left:16px;top:12px;font-size:clamp(14px,2.6vw,22px);line-height:1.5;pointer-events:none}
   #score{color:#ffd24a;font-size:1.6em}
   #mult{display:flex;align-items:center;gap:8px;margin:2px 0 4px}
@@ -82,7 +79,6 @@
 
 <div id="hud" class="px"><div id="score">0</div><div id="mult"><span id="mx" class="m1">x1</span><div id="mbar"><div id="mfill"></div></div></div><div id="speed">0 km/h</div></div>
 <div id="trick" class="px"></div>
-<div id="tz" class="px"><i>&#9650;</i><i>&#9679;</i><i>&#9660;</i></div>
 <div id="track" class="px">&#9834; </div>
 <button id="mute" class="px">&#9834; on</button>
 <button id="fs" class="px" hidden>&#9974; full</button>
@@ -99,7 +95,7 @@
     <button id="go">&#9654; Start</button><a id="customize" class="px" href="character.html">Customize</a>
     <div class="keys px">&larr; &rarr; / A D &mdash; carve &nbsp;|&nbsp; in air &mdash; spin &nbsp;|&nbsp; &uarr; &darr; &mdash; flips<br>
       space &mdash; hop / grab &nbsp;|&nbsp; M &mdash; music &nbsp;|&nbsp; esc &mdash; pause &nbsp;|&nbsp; menu: &larr; &rarr; &mdash; rider<br>
-      touch: left / right &mdash; steer &amp; spin, middle: top &mdash; front flip, bottom &mdash; back flip, center &mdash; hop</div>
+      touch: left / right side &mdash; steer &amp; spin, tap middle &mdash; hop, hold &amp; drag up / down &mdash; flip</div>
     <div class="keys px" id="iosHint" hidden>iPhone: Share &rarr; Add to Home Screen &mdash; opens fullscreen</div>
     <div id="msg"></div>
   </div>
