@@ -1418,7 +1418,10 @@ const lbKey = () => 'bassRider.lb.' + TRACKS[trackI].name, nameBox = document.ge
 const lbGet = () => { try { return JSON.parse(localStorage.getItem(lbKey())) || []; } catch (e) { return []; } };
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function lbHtml(list, me, n) { return list.slice(0, n).map((e, i) => '<div' + (i === me ? ' class="me"' : '') + '>' + (i + 1) + '. ' + esc(e.n) + ' &mdash; ' + e.s + '</div>').join('') || '<div>no results yet</div>'; }
-function showLb() { const el = document.getElementById('lb'); el.style.display = MODE === 'track' ? '' : 'none'; el.innerHTML = MODE === 'track' ? '<b>TOP &mdash; ' + esc(TRACKS[trackI].name) + '</b>' + lbHtml(lbGet(), -1, 5) : ''; }
+const onlineGet = (track) => fetch('/api/scores?track=' + encodeURIComponent(track), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.top) || null).catch(() => null);
+const onlinePost = (track, name, score) => fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ track, name, score }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+function showLb() { const el = document.getElementById('lb'); el.style.display = MODE === 'track' ? '' : 'none'; const nm = TRACKS[trackI].name, head = (t) => '<b>' + t + ' &mdash; ' + esc(nm) + '</b>'; el.innerHTML = MODE === 'track' ? head('TOP') + lbHtml(lbGet(), -1, 5) : '';
+  if (MODE === 'track') onlineGet(nm).then((top) => { if (top && MODE === 'track' && TRACKS[trackI].name === nm) el.innerHTML = head('ONLINE TOP') + lbHtml(top, -1, 5); }); }
 const finBox = document.getElementById('fin'), fadeEl = document.getElementById('fade');
 function showFinish() {
   state = 'finish'; const sc = Math.floor(score), list = lbGet(), nm = (nameBox.value.trim() || 'RIDER').toUpperCase().slice(0, 12);
@@ -1426,6 +1429,7 @@ function showFinish() {
   const me = keep.indexOf(e);
   document.getElementById('fscore').innerHTML = esc(TRACKS[trackI].name) + ' &mdash; ' + sc + (me === 0 ? '  NEW BEST!' : me > 0 ? '  #' + (me + 1) : '');
   document.getElementById('fboard').innerHTML = lbHtml(keep, me, 10); finBox.classList.remove('hide'); hudEl.style.visibility = 'hidden';
+  const tn = TRACKS[trackI].name; onlinePost(tn, nm, sc).then((d) => { if (d && d.top && state === 'finish') { document.getElementById('fboard').innerHTML = '<div>ONLINE TOP</div>' + lbHtml(d.top, d.rank, 10); if (d.rank !== null && d.rank >= 0) document.getElementById('fscore').innerHTML = esc(tn) + ' &mdash; ' + sc + '  ONLINE #' + (d.rank + 1); } });
 }
 let switching = false;
 async function nextTrack() { // free ride: трек закончился — плавно переходим к следующему, очки и множитель сохраняются
