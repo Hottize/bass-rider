@@ -2,12 +2,19 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bass Rider">
+<meta name="theme-color" content="#120a2a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Bass Rider</title>
 <style>
-  html,body{margin:0;height:100%;background:#120a2a;overflow:hidden;color:#fff;
+  html,body{margin:0;height:100%;height:100dvh;background:#120a2a;overflow:hidden;color:#fff;
     font-family:"Courier New",Courier,monospace;font-weight:bold;-webkit-user-select:none;user-select:none;touch-action:none}
-  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
   .px{text-shadow:2px 2px 0 #1a0a30,-1px -1px 0 #1a0a30,2px -1px 0 #1a0a30,-1px 2px 0 #1a0a30;text-transform:uppercase;letter-spacing:2px}
   #hud{position:fixed;left:16px;top:12px;font-size:clamp(14px,2.6vw,22px);line-height:1.5;pointer-events:none}
   #score{color:#ffd24a;font-size:1.6em}
@@ -21,6 +28,7 @@
   #trick.pop{animation:pop 1.4s steps(14) forwards}
   @keyframes pop{0%{opacity:1;transform:scale(1.5)}15%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
   #track{position:fixed;left:16px;bottom:12px;font-size:clamp(12px,2vw,16px);color:#ffd9ec;pointer-events:none}
+  #fs{position:fixed;right:14px;top:56px;font:inherit;font-size:clamp(12px,2vw,16px);color:#fff;background:rgba(20,8,48,.55);border:2px solid #7ff3ff;padding:6px 10px;cursor:pointer;text-transform:uppercase}
   #mute{position:fixed;right:14px;top:12px;font:inherit;font-size:clamp(12px,2vw,16px);color:#fff;background:rgba(20,8,48,.55);
     border:2px solid #ff5fa8;padding:6px 10px;cursor:pointer;text-transform:uppercase}
   #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-start;background:linear-gradient(90deg,rgba(18,10,42,.78) 0%,rgba(18,10,42,.45) 45%,rgba(18,10,42,0) 70%);text-align:left}
@@ -73,6 +81,7 @@
 <div id="trick" class="px"></div>
 <div id="track" class="px">&#9834; </div>
 <button id="mute" class="px">&#9834; on</button>
+<button id="fs" class="px" hidden>&#9974; full</button>
 
 <div id="overlay">
   <div id="panel">
@@ -87,6 +96,7 @@
     <div class="keys px">&larr; &rarr; / A D &mdash; carve &nbsp;|&nbsp; in air &mdash; spin &nbsp;|&nbsp; &uarr; &darr; &mdash; flips<br>
       space &mdash; hop / grab &nbsp;|&nbsp; M &mdash; music &nbsp;|&nbsp; esc &mdash; pause &nbsp;|&nbsp; menu: &larr; &rarr; &mdash; rider<br>
       touch: left / right side &mdash; steer, middle &mdash; hop</div>
+    <div class="keys px" id="iosHint" hidden>iPhone: Share &rarr; Add to Home Screen &mdash; opens fullscreen</div>
     <div id="msg"></div>
   </div>
 </div>

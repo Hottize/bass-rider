@@ -143,7 +143,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 12, 8), new THREE.Shade
 sky.renderOrder = -10; sky.frustumCulled = false; world.add(sky);
 
 function resize() {
-  const a = innerWidth / innerHeight, w = Math.max(160, Math.round(RES_H * a));
+  const vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight, a = vw / vh, w = Math.max(160, Math.round(RES_H * a));
   renderer.setSize(w, RES_H, false); camera.aspect = a; camera.updateProjectionMatrix(); U.uRes.value.set(w, RES_H);
 }
 addEventListener('resize', resize); resize();
@@ -1483,6 +1483,9 @@ function showRider() {
   chips.innerHTML = ''; for (const k of riderKeys()) { const b = document.createElement('button'); b.className = 'chip' + (k === riderKey ? ' on' : ''); b.textContent = k === 'custom' ? 'Custom' : LOOKS[k].name; b.onclick = () => { setRider(k); showRider(); }; chips.appendChild(b); }
 }
 function stepRider(d) { const ks = riderKeys(), i = (ks.indexOf(riderKey) + d + ks.length) % ks.length; setRider(ks[i]); showRider(); }
+const fsBtn = document.getElementById('fs'), de = document.documentElement, standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+if (!standalone && (de.requestFullscreen || de.webkitRequestFullscreen)) { fsBtn.hidden = false; fsBtn.onclick = () => { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (de.requestFullscreen || de.webkitRequestFullscreen).call(de); }; }
+if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('iosHint').hidden = false;
 document.getElementById('prev').onclick = () => stepRider(-1); document.getElementById('next').onclick = () => stepRider(1);
 showRider();
 goBtn.addEventListener('click', startGame); muteBtn.addEventListener('click', toggleMute);
