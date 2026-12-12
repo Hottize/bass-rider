@@ -1395,7 +1395,7 @@ function frame(now) {
   tick(dt); renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 /* меню: персонаж стоит на склоне и покачивается, камера медленно ходит вокруг; персонаж — в правой части кадра */
-const hudEl = document.getElementById('hud');
+const hudEl = document.getElementById('hud'); const tzEl = document.getElementById('tz');
 function menuTick(dt) {
   clock += dt; SKY_U.uTime.value = clock;
   P.x = 0; P.y = trackY(0); P.air = false; P.vx = Math.sin(clock * 0.8) * 7;
@@ -1453,7 +1453,7 @@ function updateRun(dt) {
 audio.addEventListener('ended', () => { if (state !== 'play') return; if (MODE === 'free') nextTrack(); else if (!fin.D) fin.D = dist + 450; });
 function tick(dt) {
   if (state === 'menu' && dataReady) { menuTick(dt); return; }
-  points.visible = true; streaks.visible = true; hudEl.style.visibility = '';
+  points.visible = true; streaks.visible = true; hudEl.style.visibility = ''; tzEl.style.visibility = state === 'play' ? '' : 'hidden';
   if (state !== 'paused' && dataReady) {
     clock += dt; SKY_U.uTime.value = clock;
     const playing = state === 'play';
@@ -1512,9 +1512,9 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => { input.left = input.right = input.grab = false; });
 const touches = new Map();
-function touchUpdate() { let s = 0, g = false, up = false, dn = false; for (const t of touches.values()) { const dy = t.y - t.y0; if (dy < -40) up = true; else if (dy > 40) dn = true; if (t.x < 0.4) s--; else if (t.x > 0.6) s++; else if (Math.abs(dy) <= 40) g = true; } input.touchSteer = clamp(s, -1, 1); input.touchGrab = g; input.tUp = up; input.tDown = dn; } // палец вверх/вниз от точки касания — сальто вперёд/назад
-canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; touches.set(e.pointerId, { x: e.clientX / innerWidth, y: e.clientY, y0: e.clientY }); touchUpdate(); });
-canvas.addEventListener('pointermove', (e) => { const t = touches.get(e.pointerId); if (t) { t.x = e.clientX / innerWidth; t.y = e.clientY; touchUpdate(); } });
+function touchUpdate() { let s = 0, g = false, up = false, dn = false; for (const t of touches.values()) { if (t.x < 0.3) s--; else if (t.x > 0.7) s++; else if (t.y < 0.33) up = true; else if (t.y > 0.67) dn = true; else g = true; } input.touchSteer = clamp(s, -1, 1); input.touchGrab = g; input.tUp = up; input.tDown = dn; } // бока — повороты/вращение, середина: верх — сальто вперёд, низ — назад, центр — прыжок/граб
+canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; touches.set(e.pointerId, { x: e.clientX / innerWidth, y: e.clientY / innerHeight }); touchUpdate(); });
+canvas.addEventListener('pointermove', (e) => { const t = touches.get(e.pointerId); if (t) { t.x = e.clientX / innerWidth; t.y = e.clientY / innerHeight; touchUpdate(); } });
 const tEnd = (e) => { touches.delete(e.pointerId); touchUpdate(); };
 canvas.addEventListener('pointerup', tEnd); canvas.addEventListener('pointercancel', tEnd);
 
