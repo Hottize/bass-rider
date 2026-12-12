@@ -1,9 +1,9 @@
 // JUNGLE DESCENT — трасса по мотивам Audiosurf: форма холмов строится по громкости трека,
 // шарики лежат на ударах барабана, игра в стиле PS1 (текстуры 32x32, афинное наложение, дизеринг).
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js';
-import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js';
-import { createRider, LOOKS } from './rider.js';
+import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261212203956';
+import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261212203956';
+import { createRider, LOOKS } from './rider.js?v=20261212203956';
 
 THREE.ColorManagement.enabled = false; // сырые sRGB-цвета, как на PS1
 

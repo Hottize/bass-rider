@@ -1,6 +1,6 @@
 /* Геометрия вагона скоростного поезда. Общий модуль: игра (main.js) и просмотрщик trainview.html. */
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4 } from './art.js';
+import { Builder, M4 } from './art.js?v=20261212203956';
 export const CAR_L = 14, CAR_GAP = 0, TRAIN_N = 6, TRAIN_X = 36, TRAIN_S = 1.35;
 export const TRN_Y = [0.45, 1.3, 2.2, 2.42, 2.62, 3.22, 3.55, 3.75], TRN_X = [1.4, 1.5, 1.55, 1.56, 1.56, 1.45, 1.1, 0.6]; // сечение вагона (как у ICE: прямые борта, скошенная крыша)
 const TRN_WHITE = [1.3, 1.32, 1.4], TRN_GLASS = [0.07, 0.09, 0.16], TRN_SKIRT = [0.15, 0.17, 0.21], TRN_RED = [0.9, 0.1, 0.15], TRN_ROOF = [0.78, 0.8, 0.86];
