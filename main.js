@@ -780,7 +780,7 @@ const TRACK_KEY = 'jungleRacer.track';
 let trackI = (() => { let k = 0; try { k = parseInt(localStorage.getItem(TRACK_KEY), 10); } catch (e) { /* нет хранилища */ } const q = parseInt(new URLSearchParams(location.search).get('track'), 10); return clamp(isFinite(q) ? q : isFinite(k) ? k : 0, 0, TRACKS.length - 1); })();
 const audio = new Audio(TRACKS[trackI].mp3); audio.loop = false; audio.preload = 'auto';
 let muted = false;
-const input = { up: false, down: false, left: false, right: false, grab: false, touchSteer: 0, touchGrab: false };
+const input = { up: false, down: false, left: false, right: false, grab: false, touchSteer: 0, touchGrab: false, tUp: false, tDown: false };
 const P = { x: 0, y: 0, vx: 0, vy: 0, vyG: 0, air: false, spin: 0, spinV: 0, spinVis: 0, flip: 0, flipV: 0, flipVis: 0, grab: 0, grabT: 0 };
 const Mu = { beat: 0, norm: 0 };
 const MULT_STEP = 5000, MULT_MAX = 10; let meter = 0, meterIdle = 0, mult = 1, nextToken = 900; // множитель: шкала растёт от трюков, x2 на 5000, x3 на 10000…
@@ -1195,7 +1195,7 @@ function updatePlayer(dt, playing) {
     P.vx += ((playing ? inp * 14 : 0) - P.vx) * Math.min(1, 7 * dt);
   } else {
     // подскок на ухабе: стрелки продолжают рулить; если полёт затянулся (большой холм) и стрелки отпущены — дальше уже трюки
-    if (!P.trick && P.airT > 0.2 && inp === 0 && !input.up && !input.down) P.trick = true;
+    if (!P.trick && P.airT > 0.2 && inp === 0 && !input.up && !input.down && !input.tUp && !input.tDown) P.trick = true;
     if (P.holdLock) { if (inp === 0) P.holdLock = false; else inp = 0; }
     if (P.rollV) { P.roll += P.rollV * dt; if (Math.abs(P.roll) >= 2 * Math.PI) { P.roll = Math.sign(P.roll) * 2 * Math.PI; P.rollV = 0; } } // сальто через бок само
     if (!P.trick) { P.vx += (inp * 12 - P.vx) * Math.min(1, 4 * dt); inp = 0; }
@@ -1205,7 +1205,7 @@ function updatePlayer(dt, playing) {
     }
     else if (!P.pipeAir) P.vx += (inp * 5 - P.vx) * Math.min(1, 2 * dt); // вылет из трубы: боковая скорость задана при отрыве (вертикально или перелёт)
     P.spinV -= inp * 100 * dt; P.spinV *= 1 - Math.min(1, (inp ? 0.7 : 9) * dt); P.spinV = clamp(P.spinV, -15, 15); P.spin += P.spinV * dt;
-    const pin = P.trick ? (input.up ? 1 : 0) - (input.down ? 1 : 0) : 0; // ↑ сальто вперёд, ↓ назад (только в трюковом прыжке)
+    const pin = P.trick ? (input.up || input.tUp ? 1 : 0) - (input.down || input.tDown ? 1 : 0) : 0; // ↑ сальто вперёд, ↓ назад (только в трюковом прыжке)
     P.flipV -= pin * 90 * dt; P.flipV *= 1 - Math.min(1, (pin ? 0.7 : 9) * dt); P.flipV = clamp(P.flipV, -13, 13); P.flip += P.flipV * dt;
     if (grabKey) { P.grab = Math.min(1, P.grab + dt * 6); P.grabT += dt; } else P.grab = Math.max(0, P.grab - dt * 6);
   }
@@ -1512,9 +1512,9 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => { input.left = input.right = input.grab = false; });
 const touches = new Map();
-function touchUpdate() { let s = 0, g = false; for (const x of touches.values()) { if (x < 0.4) s--; else if (x > 0.6) s++; else g = true; } input.touchSteer = clamp(s, -1, 1); input.touchGrab = g; }
-canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; touches.set(e.pointerId, e.clientX / innerWidth); touchUpdate(); });
-canvas.addEventListener('pointermove', (e) => { if (touches.has(e.pointerId)) { touches.set(e.pointerId, e.clientX / innerWidth); touchUpdate(); } });
+function touchUpdate() { let s = 0, g = false, up = false, dn = false; for (const t of touches.values()) { const dy = t.y - t.y0; if (dy < -40) up = true; else if (dy > 40) dn = true; if (t.x < 0.4) s--; else if (t.x > 0.6) s++; else if (Math.abs(dy) <= 40) g = true; } input.touchSteer = clamp(s, -1, 1); input.touchGrab = g; input.tUp = up; input.tDown = dn; } // палец вверх/вниз от точки касания — сальто вперёд/назад
+canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; touches.set(e.pointerId, { x: e.clientX / innerWidth, y: e.clientY, y0: e.clientY }); touchUpdate(); });
+canvas.addEventListener('pointermove', (e) => { const t = touches.get(e.pointerId); if (t) { t.x = e.clientX / innerWidth; t.y = e.clientY; touchUpdate(); } });
 const tEnd = (e) => { touches.delete(e.pointerId); touchUpdate(); };
 canvas.addEventListener('pointerup', tEnd); canvas.addEventListener('pointercancel', tEnd);
 
