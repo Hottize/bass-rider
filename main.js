@@ -1378,7 +1378,8 @@ function updateCamera(dt) {
   { const uC = forkU(dist); if (P.inCave && uC > TUBE_A - 0.05 && uC < TUBE_B + 0.01) camY += (Math.min(camY, trackY(dist) + 5.2) - camY) * camE; } // у пещеры и внутри камера не выше свода // в пещере камера ниже — ощущение свода
   camera.position.set(P.x * 0.6, camY, 11.5 - 2 * caveK);
   lookY += (trackY(dist + 26) + 1.0 - lookY) * Math.min(1, 3 * dt);
-  camera.lookAt(P.x * 0.75, lookY * 0.55 + P.y * 0.45 + 0.6, -24); // строго вдоль трассы, мир разворачивается сам
+  const pf = clamp((1 - camera.aspect) / 0.5, 0, 1); // портретный экран телефона: взгляд ниже, чтобы райдер был в кадре
+  camera.lookAt(P.x * 0.75, lookY * 0.55 + P.y * 0.45 + 0.6 - pf * 7, -24); // строго вдоль трассы, мир разворачивается сам
   const bank = clamp((cxAt(dist + 30) - 2 * cxAt(dist) + cxAt(dist - 30)) / 900 * 150, -0.1, 0.1);
   camera.rotateZ(-P.vx * 0.006 + bank);
   const fovT = 76 + 8 * clamp(-slopeAt(dist) * V / 70, 0, 1) + 24 * clamp((spd - SPD_START) / (SPD_MAX - SPD_START), 0, 1) + 7 * boostK + (P.air ? 3 : 0); // обзор шире с ростом скорости
