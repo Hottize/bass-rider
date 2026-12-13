@@ -1,9 +1,9 @@
 // JUNGLE DESCENT — трасса по мотивам Audiosurf: форма холмов строится по громкости трека,
 // шарики лежат на ударах барабана, игра в стиле PS1 (текстуры 32x32, афинное наложение, дизеринг).
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213113623';
-import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213113623';
-import { createRider, LOOKS } from './rider.js?v=20261213113623';
+import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213114410';
+import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213114410';
+import { createRider, LOOKS } from './rider.js?v=20261213114410';
 
 THREE.ColorManagement.enabled = false; // сырые sRGB-цвета, как на PS1
 
@@ -1434,9 +1434,10 @@ function showFinish() {
 }
 let switching = false;
 async function nextTrack() { // free ride: трек закончился — плавно переходим к следующему, очки и множитель сохраняются
-  if (switching) return; switching = true; const sc = score, mu = mult, mt = meter;
+  if (switching) return; switching = true; const sc = score, mu = mult, mt = meter, sp = Math.max(spd, SPD_CRUISE);
   fadeEl.classList.add('on'); await new Promise((r) => setTimeout(r, 850));
   await loadTrack((trackI + 1) % TRACKS.length); score = sc; mult = mu; meter = mt;
+  P.intro = 0; P.crash = 0; P.air = false; P.vy = 0; P.vx = 0; P.y = trackY(dist); camY = P.y + 3.6; lookY = P.y; heliT = 99; spd = sp; // без вертолёта: едем дальше по новой трассе
   try { audio.muted = muted; await audio.play(); } catch (e) { /* ждём действия игрока */ }
   state = 'play'; fadeEl.classList.remove('on'); switching = false;
 }
