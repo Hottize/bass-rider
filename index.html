@@ -28,6 +28,10 @@
   #trick.pop{animation:pop 1.4s steps(14) forwards}
   @keyframes pop{0%{opacity:1;transform:scale(1.5)}15%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
   #track{position:fixed;left:16px;bottom:12px;font-size:clamp(12px,2vw,16px);color:#ffd9ec;pointer-events:none}
+  #pausebtn{position:fixed;right:96px;top:12px;font:inherit;font-size:clamp(12px,2vw,16px);color:#fff;background:rgba(20,8,48,.55);border:2px solid #ffd24a;padding:6px 12px;cursor:pointer}
+  #pausebtn[hidden]{display:none}
+  #panel{max-height:100dvh;overflow-y:auto;touch-action:pan-y;box-sizing:border-box;padding-top:8px;padding-bottom:8px}
+  .tc{display:none}
   #fs{position:fixed;right:14px;top:56px;font:inherit;font-size:clamp(12px,2vw,16px);color:#fff;background:rgba(20,8,48,.55);border:2px solid #7ff3ff;padding:6px 10px;cursor:pointer;text-transform:uppercase}
   #mute{position:fixed;right:14px;top:12px;font:inherit;font-size:clamp(12px,2vw,16px);color:#fff;background:rgba(20,8,48,.55);
     border:2px solid #ff5fa8;padding:6px 10px;cursor:pointer;text-transform:uppercase}
@@ -72,6 +76,8 @@
   #go:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #ff5fa8}
   .keys{margin-top:26px;color:#ffd9ec;font-size:clamp(11px,2vw,16px);line-height:1.8}
   #msg{margin-top:14px;color:#ff8a8a;font-size:14px;min-height:18px}
+  @media (pointer:coarse){.kb{display:none}.tc{display:block}}
+  @media (max-height:560px){h1{font-size:30px;margin:0 0 2px}h1 br{display:none}.sub{margin-bottom:6px;font-size:12px}#riders{margin:0 0 8px}#chips{display:none}#modes,#tracks{margin:0 0 6px}#lb{margin:0 0 6px;font-size:11px;line-height:1.4}#pname{margin:0 0 8px}#go{padding:8px 24px;font-size:20px}.keys{display:none!important}#msg{margin-top:6px}}
 </style>
 </head>
 <body>
@@ -81,11 +87,12 @@
 <div id="trick" class="px"></div>
 <div id="track" class="px">&#9834; </div>
 <button id="mute" class="px">&#9834; on</button>
+<button id="pausebtn" class="px" hidden>&#10074;&#10074;</button>
 <button id="fs" class="px" hidden>&#9974; full</button>
 
 <div id="overlay">
   <div id="panel">
-    <h1>Bass<br>Rider</h1>
+    <h1>Bass<br> Rider</h1>
     <div class="sub px">snow &middot; bass &middot; chill</div>
     <div id="riders"><div id="pick" class="px"><button id="prev" aria-label="Previous rider">&#9664;</button><span id="rname">BLAZE</span><button id="next" aria-label="Next rider">&#9654;</button></div><div id="chips"></div></div>
     <div id="modes" class="px"><button data-m="free">Free ride</button><button data-m="track">Pick a track</button></div>
@@ -93,9 +100,10 @@
     <div id="lb" class="px"></div>
     <input id="pname" class="px" maxlength="12" placeholder="your name" autocomplete="off" spellcheck="false">
     <button id="go">&#9654; Start</button><a id="customize" class="px" href="character.html">Customize</a>
-    <div class="keys px">&larr; &rarr; / A D &mdash; carve &nbsp;|&nbsp; in air &mdash; spin &nbsp;|&nbsp; &uarr; &darr; &mdash; flips<br>
+    <div class="keys px kb">&larr; &rarr; / A D &mdash; carve &nbsp;|&nbsp; in air &mdash; spin &nbsp;|&nbsp; &uarr; &darr; &mdash; flips<br>
       space &mdash; hop / grab &nbsp;|&nbsp; M &mdash; music &nbsp;|&nbsp; esc &mdash; pause &nbsp;|&nbsp; menu: &larr; &rarr; &mdash; rider<br>
-      touch: left / right side &mdash; steer &amp; spin, tap middle &mdash; hop, hold &amp; drag up / down &mdash; flip</div>
+    </div>
+    <div class="keys px tc">touch: left / right side &mdash; steer &amp; spin<br>tap middle &mdash; hop &nbsp;|&nbsp; hold &amp; drag up / down &mdash; flip</div>
     <div class="keys px" id="iosHint" hidden>iPhone: Share &rarr; Add to Home Screen &mdash; opens fullscreen</div>
     <div id="msg"></div>
   </div>
@@ -104,6 +112,6 @@
 <div id="fin" class="hide"><div class="box px"><div class="ft">FINISH</div><div id="fscore"></div><div id="fboard"></div><div class="fb"><button id="fretry">Retry</button><button id="fmenu">Menu</button></div></div></div>
 <div id="fade"></div>
 
-<script type="module" src="main.js?v=20261212203956"></script>
+<script type="module" src="main.js?v=20261213113623"></script>
 </body>
 </html>

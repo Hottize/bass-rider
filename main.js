@@ -1,9 +1,9 @@
 // JUNGLE DESCENT — трасса по мотивам Audiosurf: форма холмов строится по громкости трека,
 // шарики лежат на ударах барабана, игра в стиле PS1 (текстуры 32x32, афинное наложение, дизеринг).
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261212203956';
-import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261212203956';
-import { createRider, LOOKS } from './rider.js?v=20261212203956';
+import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213113623';
+import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213113623';
+import { createRider, LOOKS } from './rider.js?v=20261213113623';
 
 THREE.ColorManagement.enabled = false; // сырые sRGB-цвета, как на PS1
 
@@ -1399,7 +1399,7 @@ const hudEl = document.getElementById('hud');
 function menuTick(dt) {
   clock += dt; SKY_U.uTime.value = clock;
   P.x = 0; P.y = trackY(0); P.air = false; P.vx = Math.sin(clock * 0.8) * 7;
-  updateWorld(0, false); hudEl.style.visibility = 'hidden'; points.visible = false; streaks.visible = false; heli.visible = false;
+  updateWorld(0, false); hudEl.style.visibility = 'hidden'; pauseBtn.style.visibility = 'hidden'; points.visible = false; streaks.visible = false; heli.visible = false;
   rider.position.set(0, P.y, 0); rider.rotation.set(0, 0, -P.vx * 0.02);
   shadow.visible = false; shadow.position.set(0, P.y + 0.06, 0); shadow.scale.set(1.75, 2.6, 1); shadow.rotation.set(-Math.PI / 2 + Math.atan(slopeAt(0)), 0, 0); shadow.material.opacity = 0.45;
   RIDER.update(dt, { carve: P.vx / 14, air: false });
@@ -1453,7 +1453,7 @@ function updateRun(dt) {
 audio.addEventListener('ended', () => { if (state !== 'play') return; if (MODE === 'free') nextTrack(); else if (!fin.D) fin.D = dist + 450; });
 function tick(dt) {
   if (state === 'menu' && dataReady) { menuTick(dt); return; }
-  points.visible = true; streaks.visible = true; hudEl.style.visibility = '';
+  points.visible = true; streaks.visible = true; hudEl.style.visibility = ''; pauseBtn.style.visibility = state === 'play' ? '' : 'hidden';
   if (state !== 'paused' && dataReady) {
     clock += dt; SKY_U.uTime.value = clock;
     const playing = state === 'play';
@@ -1484,6 +1484,7 @@ function showRider() {
   chips.innerHTML = ''; for (const k of riderKeys()) { const b = document.createElement('button'); b.className = 'chip' + (k === riderKey ? ' on' : ''); b.textContent = k === 'custom' ? 'Custom' : LOOKS[k].name; b.onclick = () => { setRider(k); showRider(); }; chips.appendChild(b); }
 }
 function stepRider(d) { const ks = riderKeys(), i = (ks.indexOf(riderKey) + d + ks.length) % ks.length; setRider(ks[i]); showRider(); }
+const pauseBtn = document.getElementById('pausebtn'); pauseBtn.hidden = false; pauseBtn.onclick = () => { if (state === 'play') pauseGame(); };
 const fsBtn = document.getElementById('fs'), de = document.documentElement, standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 if (!standalone && (de.requestFullscreen || de.webkitRequestFullscreen)) { fsBtn.hidden = false; fsBtn.onclick = () => { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else (de.requestFullscreen || de.webkitRequestFullscreen).call(de); }; }
 if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('iosHint').hidden = false;
