@@ -1,9 +1,9 @@
 // JUNGLE DESCENT — трасса по мотивам Audiosurf: форма холмов строится по громкости трека,
 // шарики лежат на ударах барабана, игра в стиле PS1 (текстуры 32x32, афинное наложение, дизеринг).
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213114410';
-import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213114410';
-import { createRider, LOOKS } from './rider.js?v=20261213114410';
+import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213114820';
+import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213114820';
+import { createRider, LOOKS } from './rider.js?v=20261213114820';
 
 THREE.ColorManagement.enabled = false; // сырые sRGB-цвета, как на PS1
 
@@ -427,7 +427,7 @@ const signGeo = (() => { // указатель «ICE CAVE →»: столб и �
   b.geo(new THREE.BoxGeometry(6, 1.9, 0.25), M4(0, 5, 0), [1.3, 1.3, 1.3], [1, 0.75, 0, 0.25]);
   const geo = b.build(); geo.userData.mat = mkMat(t); return geo;
 })();
-const FORK_SPAN = () => DUR * V; // длина круга трассы
+const FORK_SPAN = () => TDUR * V; // длина круга трассы
 const BR_MAX = 62, TUBE_A = 0.2, TUBE_B = 0.8; // ветка уходит вправо на BR_MAX, тоннель — середина ветки
 function forkU(s) { const L = FORK_SPAN(), m = ((s % L) + L) % L; return (m - FORK_T * L) / CAVE_LEN; } // 0..1 — внутри ветки
 function branchOff(s) { const u = forkU(s); if (u <= 0 || u >= 1) return 0; const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; return BR_MAX * sm(0, 0.3, u) * (1 - sm(0.7, 1, u)); }
@@ -565,17 +565,25 @@ world.add(mountains);
 /* ───────────── трек: данные анализа → профиль холмов ───────────── */
 const G = 36, PROF_H = 110, LAT_A = 120; // скорость, гравитация, размах высот и виражей
 let STEP = 0.1, DUR = 120, PROF = [], LAT = [], ENV = [], ONS = [], ORB = [], dataReady = false;
-function useData(d) {
-  STEP = d.step; DUR = d.dur; ENV = d.env; ONS = d.onsets;
-  const N = ENV.length;
-  const sm = (a, w) => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let s = 0; for (let k = -w; k <= w; k++) s += a[(i + k + N) % N]; o[i] = s / (2 * w + 1); } return o; };
-  const e = sm(sm(ENV, 7), 7);
+const TDUR = 250, NT = 2500, TSTEP = TDUR / NT; // рельеф — кольцо фиксированной длины для любого трека: смена трека без шва
+let XB = null; // плавный переход рельефа к профилю следующего трека: {B, LB, t0, T}
+function buildTerrain(env, shiftSamples) { // громкость трека → профиль холмов и виражей (кольцо NT отсчётов), сдвинутый на shiftSamples
+  const N0 = env.length, ET = new Float32Array(NT);
+  for (let i = 0; i < NT; i++) { const f = i * N0 / NT, k = Math.floor(f), u = f - k; ET[i] = env[k % N0] * (1 - u) + env[(k + 1) % N0] * u; }
+  const N = NT, sm = (a, w) => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let s = 0; for (let k = -w; k <= w; k++) s += a[(i + k + N) % N]; o[i] = s / (2 * w + 1); } return o; };
+  const e = sm(sm(ET, 7), 7);
   let mn = Infinity, mx = -Infinity; for (const v of e) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
-  PROF = Array.from(e, (v) => -((v - mn) / (mx - mn) - 0.5) * PROF_H); // громко = вниз по склону, тихо = в гору
-  // виражи: два медленных «качания» плюс разница быстрой и медленной громкости (всё кольцом, без стыка)
-  const e1 = sm(sm(ENV, 20), 20), e2 = sm(sm(ENV, 60), 60), raw = Array.from(e1, (v, i) => v - e2[i]);
+  const prof = Array.from(e, (v) => -((v - mn) / (mx - mn) - 0.5) * PROF_H); // громко = вниз по склону, тихо = в гору
+  const e1 = sm(sm(ET, 20), 20), e2 = sm(sm(ET, 60), 60), raw = Array.from(e1, (v, i) => v - e2[i]);
   let lm = 0; for (const v of raw) lm = Math.max(lm, Math.abs(v)); lm = lm || 1;
-  LAT = raw.map((v, i) => LAT_A * (0.7 * Math.sin(2 * Math.PI * 11 * i / N) + 0.35 * Math.sin(2 * Math.PI * 27 * i / N + 1) + 0.9 * v / lm));
+  const lat = raw.map((v, i) => LAT_A * (0.7 * Math.sin(2 * Math.PI * 11 * i / N) + 0.35 * Math.sin(2 * Math.PI * 27 * i / N + 1) + 0.9 * v / lm));
+  const rot = (a) => a.map((_, i) => a[((i - shiftSamples) % N + N) % N]);
+  return { prof: shiftSamples ? rot(prof) : prof, lat: shiftSamples ? rot(lat) : lat };
+}
+function useData(d, blendAtS) { // blendAtS: переход рельефа к новому треку начинается на этой дистанции (иначе рельеф меняется сразу)
+  STEP = d.step; DUR = d.dur; ENV = d.env; ONS = d.onsets;
+  const sh = blendAtS === undefined ? 0 : Math.round((dist / V) / TSTEP), t = buildTerrain(d.env, sh);
+  if (blendAtS === undefined) { PROF = t.prof; LAT = t.lat; XB = null; } else XB = { B: t.prof, LB: t.lat, t0: blendAtS / V, T: 8 };
   const st = ONS.map(o => o[1]).sort((a, b) => a - b), thr = st[Math.floor(st.length * 0.35)] || 0;
   let x = 0, lastT = -9; ORB = [];
   for (const [t, s] of ONS) {
@@ -585,26 +593,33 @@ function useData(d) {
   }
   dataReady = true;
 }
-function cat(A, t) { // кубическая интерполяция Catmull-Rom по кольцу
-  const N = A.length, f = ((t / STEP) % N + N) % N, i = Math.floor(f), u = f - i;
+function cat(A, t, step = STEP) { // кубическая интерполяция Catmull-Rom по кольцу
+  const N = A.length, f = ((t / step) % N + N) % N, i = Math.floor(f), u = f - i;
   const p0 = A[(i - 1 + N) % N], p1 = A[i], p2 = A[(i + 1) % N], p3 = A[(i + 2) % N];
   return 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
 }
-const trackY = (s) => { const t = s / V, u = Math.min(1, Math.max(0, t / 8)); return cat(PROF, t) * u * u * (3 - 2 * u) - DROP * t; }, // первые 8 с — спокойный старт
- cxAt = (s) => cat(LAT, s / V); // высота и боковой сдвиг трассы
+function terr(A, B, t) { // рельеф в момент t: прежний профиль, а за точкой перехода плавно новый
+  if (!XB) return cat(A, t, TSTEP);
+  const w = Math.min(1, Math.max(0, (t - XB.t0) / XB.T));
+  if (w <= 0) return cat(A, t, TSTEP);
+  const b = cat(B, t, TSTEP); if (w >= 1) return b;
+  const k = w * w * (3 - 2 * w); return cat(A, t, TSTEP) * (1 - k) + b * k;
+}
+const trackY = (s) => { const t = s / V, u = Math.min(1, Math.max(0, t / 8)); return terr(PROF, XB && XB.B, t) * u * u * (3 - 2 * u) - DROP * t; }, // первые 8 с — спокойный старт
+ cxAt = (s) => terr(LAT, XB && XB.LB, s / V); // высота и боковой сдвиг трассы
 const slopeAt = (s) => (trackY(s + 0.6) - trackY(s - 0.6)) / 1.2;
 const envAt = (t) => { const N = ENV.length, f = ((t / STEP) % N + N) % N, i = Math.floor(f); return ENV[i] + (ENV[(i + 1) % N] - ENV[i]) * (f - i); };
 const HOUSE_R = [[0.36, 0.42], [0.74, 0.99]]; // доли трека: хутор в лесу и улица в деревне
 function houseK(s) { // 0..1: насколько здесь «деревня» (ровная полка под дома вдоль трассы)
-  const f = ((((s / V) % DUR) + DUR) % DUR) / DUR; let k = 0;
+  const f = ((((s / V) % TDUR) + TDUR) % TDUR) / TDUR; let k = 0;
   for (const [a, b] of HOUSE_R) k = Math.max(k, clamp((f - a) / 0.01, 0, 1) * clamp((b - f) / 0.01, 0, 1));
   return k;
 }
 const gK = () => Math.max(1, spd / SPD_START); // на большой скорости «тяжелее»: подскоки на буграх не превращаются в бесконечный полёт
-function pipeK(s) { const f = ((((s / V) % DUR) + DUR) % DUR) / DUR; let k = 0; for (const [a, b] of PIPE_R) k = Math.max(k, clamp((f - a) / 0.012, 0, 1) * clamp((b - f) / 0.012, 0, 1)); return k; }
+function pipeK(s) { const f = ((((s / V) % TDUR) + TDUR) % TDUR) / TDUR; let k = 0; for (const [a, b] of PIPE_R) k = Math.max(k, clamp((f - a) / 0.012, 0, 1) * clamp((b - f) / 0.012, 0, 1)); return k; }
 function pipeH(ax) { if (ax <= PIPE_FLAT) return 0; const d = Math.min(ax - PIPE_FLAT, PIPE_RAD); return PIPE_RAD - Math.sqrt(Math.max(0, PIPE_RAD * PIPE_RAD - d * d)); } // четверть круга: дно → вертикальная стенка
 function pipeSlope(ax) { if (ax <= PIPE_FLAT) return 0; const d = Math.min(ax - PIPE_FLAT, PIPE_RAD - 0.05); return Math.min(8, d / Math.sqrt(PIPE_RAD * PIPE_RAD - d * d)); }
-function nearJump(D, m) { const f = ((((D / V) % DUR) + DUR) % DUR) / DUR; return JUMP_FORKS.some((ft) => { const d = Math.abs(f - ft); return Math.min(d, 1 - d) * DUR * V < m; }); }
+function nearJump(D, m) { const f = ((((D / V) % TDUR) + TDUR) % TDUR) / TDUR; return JUMP_FORKS.some((ft) => { const d = Math.abs(f - ft); return Math.min(d, 1 - d) * TDUR * V < m; }); }
 function tunH(x, d) { // большая гора вокруг тоннеля: крутая стена на портале и пологий спад к обычному склону
   let h = 0, ax = Math.abs(x);
   for (const m of TUN_M) {
@@ -654,11 +669,11 @@ const ZB = [0, 0.18, 0.45, 0.72, 1], ZW = 0.04;
 const zmix = (a, b, k) => { const m = (p, q) => p.map((v, i) => v + (q[i] - v) * k); return { hor: m(a.hor, b.hor), mid: m(a.mid, b.mid), zen: m(a.zen, b.zen), tint: m(a.tint, b.tint), side: m(a.side, b.side), mtn: m(a.mtn, b.mtn), lava: a.lava + (b.lava - a.lava) * k }; };
 function zoneAt(s) {
   if (STYLE !== 'dc') return { ...ZONES[0], idx: 0, w: [1, 0, 0, 0] };
-  const f = ((((s / V) % DUR) + DUR) % DUR) / DUR;
+  const f = ((((s / V) % TDUR) + TDUR) % TDUR) / TDUR;
   let i = 0; while (i < 3 && f >= ZB[i + 1]) i++;
   const dn = ZB[i + 1] - f, dp = f - ZB[i];
   if (dn < ZW) { const k = 0.5 * (1 - dn / ZW), o = zmix(ZONES[i], ZONES[(i + 1) % 4], k); o.w = [0, 0, 0, 0]; o.w[i] = 1 - k; o.w[(i + 1) % 4] = k; o.idx = dn < ZW * 0.5 ? (i + 1) % 4 : i; return o; }
-  if (dp < ZW && !(i === 0 && s / V < DUR)) { const k = 0.5 * (1 - dp / ZW), o = zmix(ZONES[i], ZONES[(i + 3) % 4], k); o.w = [0, 0, 0, 0]; o.w[i] = 1 - k; o.w[(i + 3) % 4] = k; o.idx = dp < ZW * 0.5 ? (i + 3) % 4 : i; return o; }
+  if (dp < ZW && !(i === 0 && s / V < TDUR)) { const k = 0.5 * (1 - dp / ZW), o = zmix(ZONES[i], ZONES[(i + 3) % 4], k); o.w = [0, 0, 0, 0]; o.w[i] = 1 - k; o.w[(i + 3) % 4] = k; o.idx = dp < ZW * 0.5 ? (i + 3) % 4 : i; return o; }
   const w = [0, 0, 0, 0]; w[i] = 1;
   return { ...ZONES[i], idx: i, w };
 }
@@ -778,7 +793,7 @@ function emit(x, y, vx, vy, vz, life) {
 const TRACKS = [{ name: 'Euphoria', mp3: 'audio/euphoria.mp3', json: 'audio/euphoria.json' }, { name: 'Parallax', mp3: 'audio/parallax.mp3', json: 'audio/parallax.json' }]; // два трека на выбор
 const TRACK_KEY = 'jungleRacer.track';
 let trackI = (() => { let k = 0; try { k = parseInt(localStorage.getItem(TRACK_KEY), 10); } catch (e) { /* нет хранилища */ } const q = parseInt(new URLSearchParams(location.search).get('track'), 10); return clamp(isFinite(q) ? q : isFinite(k) ? k : 0, 0, TRACKS.length - 1); })();
-const audio = new Audio(TRACKS[trackI].mp3); audio.loop = false; audio.preload = 'auto';
+let audio = new Audio(TRACKS[trackI].mp3); audio.loop = false; audio.preload = 'auto';
 let muted = false;
 const input = { up: false, down: false, left: false, right: false, grab: false, touchSteer: 0, touchGrab: false, tUp: false, tDown: false };
 const P = { x: 0, y: 0, vx: 0, vy: 0, vyG: 0, air: false, spin: 0, spinV: 0, spinVis: 0, flip: 0, flipV: 0, flipVis: 0, grab: 0, grabT: 0 };
@@ -860,7 +875,7 @@ const portalGeo = (() => { // портал тоннеля в склоне: бе�
   const g = b.build(); g.userData.mat = matProp; return g;
 })();
 let train = null, nextTrainD = 1400;
-const zKey = s => Math.floor(s / V / DUR) * 10 + zoneAt(s).idx; // номер «локации» (круг × зона)
+const zKey = s => Math.floor(s / V / TDUR) * 10 + zoneAt(s).idx; // номер «локации» (круг × зона)
 let zPlan = { key: -1, train: false, bridge: false }, lastTrainSide = 1, bridgeAt = null; // план появлений в локации: сначала боковой поезд, потом (не всегда) мост
 function planZone(s) { const k = zKey(s); if (zPlan.key !== k) { const r = Math.random(); zPlan = { key: k, train: r > 0.08, bridge: r > 0.45 }; } return zPlan; }
 const trainSide = (D, sd) => sd * TRAIN_X;
@@ -994,8 +1009,8 @@ function updateTrain(dt) {
 function fillWorld() {
   const horizon = dist + 380;
   while (RZ.length && RZ[0].D < dist - 60) RZ.shift();
-  while (true) { const D0 = (FORK_T * DUR + forkLoop * DUR) * V; if (D0 - 420 > horizon) break; spawnFork(D0); /* развилку готовим заранее: указатель виден издалека */ forkLoop++; } // развилка в джунглях
-  JUMP_FORKS.forEach((ft, ji) => { while (true) { const D0 = (ft * DUR + jumpLoop[ji] * DUR) * V; if (D0 > horizon) break; spawnJumpFork(D0); jumpLoop[ji]++; } });
+  while (true) { const D0 = (FORK_T * TDUR + forkLoop * TDUR) * V; if (D0 - 420 > horizon) break; spawnFork(D0); /* развилку готовим заранее: указатель виден издалека */ forkLoop++; } // развилка в джунглях
+  JUMP_FORKS.forEach((ft, ji) => { while (true) { const D0 = (ft * TDUR + jumpLoop[ji] * TDUR) * V; if (D0 > horizon) break; spawnJumpFork(D0); jumpLoop[ji]++; } });
   while (nextRamp < horizon) { // одиночные узкие трамплины слева или справа; не рядом с большим трамплином
     const D = nextRamp; nextRamp += rnd(1200, 2800);
     if (BRIDGE_M.some((m) => D > m.D - 750 && D < m.D + 150) || (bridgeAt !== null && Math.abs(D - bridgeAt) < 800) || nearJump(D, 300) || pipeK(D) > 0 || pipeK(D + 200) > 0 || nearFork(D)) continue;
@@ -1313,7 +1328,7 @@ function updateWorld(dt, playing) {
     const z = zoneAt(dist);
     const ck = caveK, mc = (a, b) => a.map((v, i) => v + (b[i] - v) * ck); // пещера: тёмное красное небо, плотный туман
     const hor = mc(z.hor, [0.3, 0.62, 0.85]), mid = mc(z.mid, [0.12, 0.32, 0.6]), zen = mc(z.zen, [0.03, 0.08, 0.22]); // ледяная пещера: голубой полумрак
-    { const lap = Math.floor(dist / V / DUR), f = ((dist / V) % DUR) / DUR; if (lap !== aurLap) { aurLap = lap; aurOn = lap === 0 || Math.random() < 0.5; } // сияние: не в каждой деревне, в первой — всегда
+    { const lap = Math.floor(dist / V / TDUR), f = ((dist / V) % TDUR) / TDUR; if (lap !== aurLap) { aurLap = lap; aurOn = lap === 0 || Math.random() < 0.5; } // сияние: не в каждой деревне, в первой — всегда
       const aT = (aurForce || (aurOn && z.idx === 3 && f > 0.745)) && ck < 0.5 ? 1 : 0; SKY_U.uAur.value += (aT - SKY_U.uAur.value) * Math.min(1, dt * 0.5); }
     SKY_U.uHor.value.set(...hor); SKY_U.uMid.value.set(...mid); SKY_U.uZen.value.set(...zen);
     U.uFogColor.value.setRGB(hor[0], hor[1], hor[2]); mtnTint.setRGB(...mc(z.mtn, [0.3, 0.45, 0.6]));
@@ -1433,15 +1448,24 @@ function showFinish() {
   const tn = TRACKS[trackI].name; onlinePost(tn, nm, sc).then((d) => { if (d && d.top && state === 'finish') { document.getElementById('fboard').innerHTML = '<div>ONLINE TOP</div>' + lbHtml(d.top, d.rank, 10); if (d.rank !== null && d.rank >= 0) document.getElementById('fscore').innerHTML = esc(tn) + ' &mdash; ' + sc + '  ONLINE #' + (d.rank + 1); } });
 }
 let switching = false;
-async function nextTrack() { // free ride: трек закончился — плавно переходим к следующему, очки и множитель сохраняются
-  if (switching) return; switching = true; const sc = score, mu = mult, mt = meter, sp = Math.max(spd, SPD_CRUISE);
-  fadeEl.classList.add('on'); await new Promise((r) => setTimeout(r, 850));
-  await loadTrack((trackI + 1) % TRACKS.length); score = sc; mult = mu; meter = mt;
-  P.intro = 0; P.crash = 0; P.air = false; P.vy = 0; P.vx = 0; P.y = trackY(dist); camY = P.y + 3.6; lookY = P.y; heliT = 99; spd = sp; // без вертолёта: едем дальше по новой трассе
-  try { audio.muted = muted; await audio.play(); } catch (e) { /* ждём действия игрока */ }
-  state = 'play'; fadeEl.classList.remove('on'); switching = false;
+let nextPre = null;
+const FALLBACK = () => ({ step: 0.1, dur: 120, env: Array.from({ length: 1200 }, (_, k) => 0.5 + 0.4 * Math.sin(k * 0.05)), onsets: Array.from({ length: 340 }, (_, k) => [k * 0.35, 3]) });
+function preloadNext() { // следующий трек грузится заранее: смена без паузы и загрузки
+  const i = (trackI + 1) % TRACKS.length, a = new Audio(TRACKS[i].mp3); a.loop = false; a.preload = 'auto'; a.load();
+  nextPre = { i, a, p: fetch(TRACKS[i].json).then((r) => r.json()).catch(FALLBACK) };
+}
+async function nextTrack() { // free ride: трек закончился — сразу следующий, рельеф плавно перетекает в новый, без остановки
+  if (switching) return; switching = true;
+  if (!nextPre) preloadNext();
+  const pre = nextPre, d = await pre.p; nextPre = null;
+  audio = pre.a; audio.muted = muted; bindAudio(audio); try { audio.currentTime = 0; await audio.play(); } catch (e) { /* ждём действия игрока */ }
+  trackI = pre.i; trackLbl.innerHTML = '&#9834; Ryda &mdash; ' + TRACKS[trackI].name; [...trackBox.children].forEach((b, j) => b.classList.toggle('on', j === trackI));
+  useData(d, dist + 1000); tAbs = 0; beatIdx = 0; beatLoop = 0; orbPtr = 0; orbLoop = 0;
+  for (const ch of chunks) fillChunk(ch, ch.D); // рельеф дальше точки перехода строится по новому профилю
+  switching = false; preloadNext();
 }
 function updateRun(dt) {
+  if (XB && dist / V > XB.t0 + XB.T + 8) { PROF = XB.B; LAT = XB.LB; XB = null; } // переход закончен, позади него старый профиль уже не нужен
   if (state !== 'play' || switching) return;
   if (MODE === 'track') {
     const du = isFinite(audio.duration) && audio.duration > 1 ? audio.duration : DUR, rem = du - audio.currentTime;
@@ -1451,7 +1475,9 @@ function updateRun(dt) {
     if (fin.crossed) { fin.t += dt; spd = Math.max(0, spd - (60 + spd * 1.3) * dt); if (spd < 1 && fin.t > 1.5 || fin.t > 7) { spd = 0; showFinish(); } }
   }
 }
-audio.addEventListener('ended', () => { if (state !== 'play') return; if (MODE === 'free') nextTrack(); else if (!fin.D) fin.D = dist + 450; });
+const onEnded = (e) => { if (e.target !== audio || state !== 'play') return; if (MODE === 'free') nextTrack(); else if (!fin.D) fin.D = dist + 450; };
+function bindAudio(a) { a.addEventListener('ended', onEnded); }
+bindAudio(audio);
 function tick(dt) {
   if (state === 'menu' && dataReady) { menuTick(dt); return; }
   points.visible = true; streaks.visible = true; hudEl.style.visibility = ''; pauseBtn.style.visibility = state === 'play' ? '' : 'hidden';
@@ -1471,7 +1497,7 @@ async function startGame() {
   if (state === 'menu') {
     resetGame();
     const at = new URLSearchParams(location.search).get('at'); // для проверки: ?at=cave | pipe | village | секунды трека
-    const T = { cave: FORK_T * DUR - 6, pipe: 0.762 * DUR, village: 0.74 * DUR, canyon: 0.46 * DUR }[at] ?? parseFloat(at);
+    const T = { cave: FORK_T * TDUR - 6, pipe: 0.762 * TDUR, village: 0.74 * TDUR, canyon: 0.46 * TDUR }[at] ?? parseFloat(at);
     if (isFinite(T)) { window.G.seek(T); /* G внутри модуля — гравитация */ P.y = trackY(dist); camY = P.y + 3.6; heliT = 99; }
   }
   try { audio.muted = muted; await audio.play(); } catch (e) { msg.textContent = 'Music failed to start: ' + e.message; }
@@ -1528,7 +1554,7 @@ function loadTrack(i) { // выбор трека: музыка + форма тр
   return fetch(TRACKS[i].json).then((r) => r.json()).catch(() => ({ // запасной вариант без анализа
     step: 0.1, dur: 120, env: Array.from({ length: 1200 }, (_, k) => 0.5 + 0.4 * Math.sin(k * 0.05)),
     onsets: Array.from({ length: 340 }, (_, k) => [k * 0.35, 3]),
-  })).then((d) => { useData(d); resetGame(); goBtn.textContent = '▶ Start'; });
+  })).then((d) => { useData(d); resetGame(); goBtn.textContent = '▶ Start'; nextPre = null; preloadNext(); });
 }
 const modeBtns = [...document.querySelectorAll('#modes button')];
 function setMode(mo) { MODE = mo; try { localStorage.setItem('bassRider.mode', mo); } catch (e) { /* нет хранилища */ } modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.m === mo)); trackBox.style.display = mo === 'track' ? '' : 'none'; showLb(); }
