@@ -1,9 +1,9 @@
 // JUNGLE DESCENT — трасса по мотивам Audiosurf: форма холмов строится по громкости трека,
 // шарики лежат на ударах барабана, игра в стиле PS1 (текстуры 32x32, афинное наложение, дизеринг).
 import * as THREE from './lib/three.module.min.js';
-import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261213114820';
-import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261213114820';
-import { createRider, LOOKS } from './rider.js?v=20261213114820';
+import { Builder, M4, makeFoliage, makeHeli, makeWinter, LIFT } from './art.js?v=20261223195325';
+import { CAR_L, CAR_GAP, TRAIN_N, TRAIN_X, TRAIN_S, trainCarGeo } from './train.js?v=20261223195325';
+import { createRider, LOOKS } from './rider.js?v=20261223195325';
 
 THREE.ColorManagement.enabled = false; // сырые sRGB-цвета, как на PS1
 
@@ -32,6 +32,9 @@ const STYLES = {
     rider: { board: [0.3, 0.95, 1.0], tip: [1.0, 0.4, 0.85], pants: [0.95, 0.5, 0.9], jacket: [0.35, 0.95, 1.0], jacketTop: [0.8, 1.1, 1.1], glove: [1, 1, 1], skin: [1.0, 0.8, 0.7], hat: [1.0, 0.4, 0.85], goggles: [0.1, 0.05, 0.3], pom: [1, 1, 1] },
   },
 };
+if (new URLSearchParams(location.search).get('manual')) window.requestAnimationFrame = () => 0; // ?manual=1: без собственного цикла, кадры шагает внешний скрипт (G.step) — запись рилсов
+const SEED = parseInt(new URLSearchParams(location.search).get('seed'), 10); // ?seed=N: детерминированный Math.random (для точного повтора заезда при записи рилсов)
+const seedRandom = (s) => { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const qStyle = new URLSearchParams(location.search).get('style');
 const STYLE = STYLES[qStyle] ? qStyle : 'dc', ST = STYLES[STYLE], SMOOTH = !ST.ps1;
 const VIEW = new URLSearchParams(location.search).get('view'); // ?view=char — крупный план персонажа
@@ -1411,6 +1414,7 @@ function frame(now) {
 }
 /* меню: персонаж стоит на склоне и покачивается, камера медленно ходит вокруг; персонаж — в правой части кадра */
 const hudEl = document.getElementById('hud');
+const PORTRAIT = matchMedia('(orientation:portrait) and (max-width:640px)'), ridersEl = document.getElementById('riders'), modesEl = document.getElementById('modes'), chalEl = document.getElementById('chal');
 function menuTick(dt) {
   clock += dt; SKY_U.uTime.value = clock;
   P.x = 0; P.y = trackY(0); P.air = false; P.vx = Math.sin(clock * 0.8) * 7;
@@ -1418,10 +1422,17 @@ function menuTick(dt) {
   rider.position.set(0, P.y, 0); rider.rotation.set(0, 0, -P.vx * 0.02);
   shadow.visible = false; shadow.position.set(0, P.y + 0.06, 0); shadow.scale.set(1.75, 2.6, 1); shadow.rotation.set(-Math.PI / 2 + Math.atan(slopeAt(0)), 0, 0); shadow.material.opacity = 0.45;
   RIDER.update(dt, { carve: P.vx / 14, air: false });
-  const a = 0.75 + Math.sin(clock * 0.2) * 0.55, R = 9.5, right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+  const port = PORTRAIT.matches, H = innerHeight; let R = 9.5, cy = 0.5;
+  if (port) { // телефон вертикально: райдер стоит в просвете между выбором персонажа и кнопками
+    const top = ridersEl.getBoundingClientRect().bottom, bot = (chalEl.hidden ? modesEl : chalEl).getBoundingClientRect().top, gap = clamp((bot - top) / H, 0.15, 0.7);
+    cy = (top + bot) / 2 / H; R = clamp(Math.max(5.2 / (0.828 * gap), 4.4 / (0.828 * camera.aspect)), 9.5, 24);
+  }
+  const a = 0.75 + Math.sin(clock * 0.2) * 0.55, right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
   camera.position.set(Math.sin(a) * R, P.y + 3.6, Math.cos(a) * R);
-  camera.up.set(0, 1, 0); camera.lookAt(new THREE.Vector3(0, P.y + 2.1, 0).addScaledVector(right, -3.0));
-  camera.fov = 45; camera.updateProjectionMatrix();
+  camera.up.set(0, 1, 0); camera.lookAt(new THREE.Vector3(0, P.y + 2.1, 0).addScaledVector(right, port ? 0 : -3.0));
+  camera.fov = 45;
+  if (port) camera.setViewOffset(innerWidth, H, 0, (0.5 - cy) * H, innerWidth, H); else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  camera.updateProjectionMatrix();
   sky.position.copy(camera.position); mountains.position.set(0, P.y - 24, 0);
 }
 function placeFinish() {
@@ -1438,12 +1449,34 @@ const onlineGet = (track) => fetch('/api/scores?track=' + encodeURIComponent(tra
 const onlinePost = (track, name, score) => fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ track, name, score }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 function showLb() { const el = document.getElementById('lb'); el.style.display = MODE === 'track' ? '' : 'none'; const nm = TRACKS[trackI].name, head = (t) => '<b>' + t + ' &mdash; ' + esc(nm) + '</b>'; el.innerHTML = MODE === 'track' ? head('TOP') + lbHtml(lbGet(), -1, 5) : '';
   if (MODE === 'track') onlineGet(nm).then((top) => { if (top && MODE === 'track' && TRACKS[trackI].name === nm) el.innerHTML = head('ONLINE TOP') + lbHtml(top, -1, 5); }); }
+/* музыка, вызов другу, счётчик */
+const LISTEN_URL = 'https://distrokid.com/hyperfollow/ryda14/euphoria--parallax', GAME_URL = 'https://bassrider.xyz/';
+const qs = new URLSearchParams(location.search), num = (n) => Math.floor(n).toLocaleString('en-US');
+const CHAL = (() => { const b = parseInt(qs.get('beat'), 10); return b > 0 && b <= 3000000 ? { score: b, track: trackI } : null; })(); // ?track=0&beat=84000 — вызов от друга
+const LIVE = location.protocol === 'https:' && !qs.get('manual') && !qs.get('seed'); // локальные проверки и запись рилсов не считаем
+function stat(ev, place = '') { if (!LIVE) return; try { navigator.sendBeacon('/api/event', JSON.stringify({ ev, place, track: TRACKS[trackI].name })); } catch (e) { /* счётчик не должен мешать игре */ } }
+document.querySelectorAll('[data-listen]').forEach((a) => { a.href = LISTEN_URL; a.addEventListener('click', () => stat('listen', state === 'paused' ? 'pause' : a.dataset.listen)); });
+document.getElementById('iglink').addEventListener('click', () => stat('instagram', state === 'paused' ? 'pause' : 'menu'));
+const shareBtn = document.getElementById('fshare');
+shareBtn.onclick = async () => {
+  const sc = Math.floor(score), url = GAME_URL + '?track=' + trackI + '&beat=' + sc, text = 'I scored ' + num(sc) + ' on ' + TRACKS[trackI].name + ' in Bass Rider. Beat me!';
+  stat('share', 'finish');
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Bass Rider', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text + ' ' + url); shareBtn.textContent = 'Link copied!'; } catch (e) { window.prompt('Copy the link:', url); }
+  setTimeout(() => { shareBtn.textContent = 'Challenge a friend'; }, 2000);
+};
+if (CHAL) { MODE = 'track'; chalEl.hidden = false; }
+function showChal() { if (CHAL) chalEl.textContent = 'Beat ' + num(CHAL.score) + ' on ' + TRACKS[CHAL.track].name; }
+showChal();
+try { if (!sessionStorage.getItem('bassRider.seen')) { sessionStorage.setItem('bassRider.seen', '1'); stat('visit', CHAL ? 'challenge' : ''); } } catch (e) { stat('visit', CHAL ? 'challenge' : ''); }
 const finBox = document.getElementById('fin'), fadeEl = document.getElementById('fade');
 function showFinish() {
   state = 'finish'; const sc = Math.floor(score), list = lbGet(), nm = (nameBox.value.trim() || 'RIDER').toUpperCase().slice(0, 12);
   const e = { n: nm, s: sc, d: Date.now() }; list.push(e); list.sort((a, b) => b.s - a.s || a.d - b.d); const keep = list.slice(0, 10); try { localStorage.setItem(lbKey(), JSON.stringify(keep)); } catch (er) { /* нет хранилища */ }
   const me = keep.indexOf(e);
   document.getElementById('fscore').innerHTML = esc(TRACKS[trackI].name) + ' &mdash; ' + sc + (me === 0 ? '  NEW BEST!' : me > 0 ? '  #' + (me + 1) : '');
+  stat('finish'); document.querySelector('#fin [data-listen]').innerHTML = '&#9834; Listen to ' + esc(TRACKS[trackI].name);
+  document.getElementById('fchal').textContent = CHAL && CHAL.track === trackI ? (sc > CHAL.score ? 'Challenge beaten!' : num(CHAL.score - sc + 1) + ' more to win the challenge') : '';
   document.getElementById('fboard').innerHTML = lbHtml(keep, me, 10); finBox.classList.remove('hide'); hudEl.style.visibility = 'hidden';
   const tn = TRACKS[trackI].name; onlinePost(tn, nm, sc).then((d) => { if (d && d.top && state === 'finish') { document.getElementById('fboard').innerHTML = '<div>ONLINE TOP</div>' + lbHtml(d.top, d.rank, 10); if (d.rank !== null && d.rank >= 0) document.getElementById('fscore').innerHTML = esc(tn) + ' &mdash; ' + sc + '  ONLINE #' + (d.rank + 1); } });
 }
@@ -1480,6 +1513,7 @@ function bindAudio(a) { a.addEventListener('ended', onEnded); }
 bindAudio(audio);
 function tick(dt) {
   if (state === 'menu' && dataReady) { menuTick(dt); return; }
+  if (camera.view && camera.view.enabled) camera.clearViewOffset(); // сдвиг кадра нужен только в мобильном меню
   points.visible = true; streaks.visible = true; hudEl.style.visibility = ''; pauseBtn.style.visibility = state === 'play' ? '' : 'hidden';
   if (state !== 'paused' && dataReady) {
     clock += dt; SKY_U.uTime.value = clock;
@@ -1494,16 +1528,21 @@ function tick(dt) {
 const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), muteBtn = document.getElementById('mute'), goBtn = document.getElementById('go');
 async function startGame() {
   if (!dataReady) return;
-  if (state === 'menu') {
+  const fromMenu = state === 'menu';
+  if (fromMenu) {
+    if (isFinite(SEED)) seedRandom(SEED);
     resetGame();
     const at = new URLSearchParams(location.search).get('at'); // для проверки: ?at=cave | pipe | village | секунды трека
     const T = { cave: FORK_T * TDUR - 6, pipe: 0.762 * TDUR, village: 0.74 * TDUR, canyon: 0.46 * TDUR }[at] ?? parseFloat(at);
     if (isFinite(T)) { window.G.seek(T); /* G внутри модуля — гравитация */ P.y = trackY(dist); camY = P.y + 3.6; heliT = 99; }
   }
   try { audio.muted = muted; await audio.play(); } catch (e) { msg.textContent = 'Music failed to start: ' + e.message; }
+  if (fromMenu) stat('start', MODE);
   state = 'play'; overlay.classList.add('hide', 'paused');
+  if (fromMenu && isFinite(SEED)) seedRandom(SEED + 1);
 }
-function pauseGame() { if (state !== 'play') return; state = 'paused'; audio.pause(); overlay.classList.remove('hide'); overlay.classList.add('paused'); goBtn.textContent = '▶ Continue'; }
+function pauseGame() { if (state !== 'play') return; state = 'paused'; audio.pause(); overlay.classList.remove('hide'); overlay.classList.add('paused'); goBtn.textContent = '▶ Continue'; menuListen.innerHTML = '&#9834; Listen to ' + TRACKS[trackI].name; }
+const menuListen = document.querySelector('[data-listen=menu]');
 /* экран выбора персонажа */
 const rname = document.getElementById('rname'), chips = document.getElementById('chips');
 function showRider() {
@@ -1529,7 +1568,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'ArrowDown' || k === 'KeyS') { input.down = true; e.preventDefault(); }
   else if (k === 'KeyM') toggleMute();
   else if (k === 'Escape' || k === 'KeyP') { if (state === 'play') pauseGame(); else if (state === 'paused') startGame(); }
-  else if (k === 'Enter' && state !== 'play') startGame();
+  else if (k === 'Enter' && (state === 'menu' || state === 'paused') && !(e.target.closest && e.target.closest('a,button'))) startGame(); // Enter на ссылке или кнопке — обычный клик
 });
 addEventListener('keyup', (e) => {
   const k = e.code;
@@ -1561,7 +1600,7 @@ function setMode(mo) { MODE = mo; try { localStorage.setItem('bassRider.mode', m
 modeBtns.forEach((b) => { b.onclick = () => { if (state === 'menu') setMode(b.dataset.m); }; });
 try { nameBox.value = localStorage.getItem('bassRider.name') || ''; } catch (e) { /* нет хранилища */ } nameBox.addEventListener('input', () => { try { localStorage.setItem('bassRider.name', nameBox.value); } catch (e) { /* нет хранилища */ } }); nameBox.addEventListener('keydown', (e) => e.stopPropagation()); nameBox.addEventListener('keyup', (e) => e.stopPropagation());
 document.getElementById('fretry').onclick = () => { finBox.classList.add('hide'); state = 'menu'; startGame(); };
-document.getElementById('fmenu').onclick = () => { finBox.classList.add('hide'); state = 'menu'; overlay.classList.remove('hide', 'paused'); goBtn.textContent = '▶ Start'; resetGame(); showLb(); };
+document.getElementById('fmenu').onclick = () => { finBox.classList.add('hide'); state = 'menu'; overlay.classList.remove('hide', 'paused'); goBtn.textContent = '▶ Start'; menuListen.innerHTML = '&#9834; Listen to Ryda'; resetGame(); showLb(); };
 TRACKS.forEach((t, i) => { const b = document.createElement('button'); b.textContent = t.name; b.onclick = () => { if (state === 'menu' && i !== trackI) loadTrack(i).then(showLb); }; trackBox.appendChild(b); });
 setMode(MODE); loadTrack(trackI).then(() => { showLb(); requestAnimationFrame(frame); });
 

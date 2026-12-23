@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -11,6 +11,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Bass Rider</title>
+<meta name="description" content="Ride the mountain to jungle by Ryda. Free browser snowboard game, the slope is built from the track.">
+<link rel="canonical" href="https://bassrider.xyz/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bass Rider">
+<meta property="og:title" content="Bass Rider: ride the mountain to jungle by Ryda">
+<meta property="og:description" content="Free browser snowboard game. The slope is built from the track. Beat the top score.">
+<meta property="og:url" content="https://bassrider.xyz/">
+<meta property="og:image" content="https://bassrider.xyz/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bass Rider, jungle by Ryda">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://bassrider.xyz/og.jpg">
 <style>
   html,body{margin:0;height:100%;height:100dvh;background:#120a2a;overflow:hidden;color:#fff;
     font-family:"Courier New",Courier,monospace;font-weight:bold;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -78,6 +91,39 @@
   #msg{margin-top:14px;color:#ff8a8a;font-size:14px;min-height:18px}
   @media (pointer:coarse){.kb{display:none}.tc{display:block}}
   @media (max-height:560px){h1{font-size:30px;margin:0 0 2px}h1 br{display:none}.sub{margin-bottom:6px;font-size:12px}#riders{margin:0 0 8px}#chips{display:none}#modes,#tracks{margin:0 0 6px}#lb{margin:0 0 6px;font-size:11px;line-height:1.4}#pname{margin:0 0 8px}#go{padding:8px 24px;font-size:20px}.keys{display:none!important}#msg{margin-top:6px}}
+  .listen{display:inline-block;font:inherit;font-size:clamp(14px,2.4vw,20px);padding:8px 16px;color:#1a0a30;background:#7ff3ff;border:0;box-shadow:4px 4px 0 #3a1470;text-decoration:none;text-shadow:none;text-transform:uppercase;letter-spacing:1px;cursor:pointer}
+  .listen:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #3a1470}
+  #links{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:22px}
+  #overlay.paused #links{justify-content:center}
+  .ig{color:#ffd9ec;font-size:clamp(12px,2vw,16px);text-decoration:none;border-bottom:2px solid #ff5fa8}
+  #chal{margin:0 0 12px;color:#ffd24a;font-size:clamp(14px,2.4vw,20px)}
+  #chal[hidden],#overlay.paused #chal{display:none}
+  #fchal{color:#ffd24a;font-size:clamp(14px,2.6vw,22px);margin:0 0 10px}#fchal:empty{display:none}
+  #fin .fl{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+  #fin .fl .share{background:#ff5fa8}
+  #fin .box{max-height:100dvh;overflow-y:auto;touch-action:pan-y;padding:8px 12px 12px;box-sizing:border-box}
+  @media (max-height:560px){#links{margin-top:10px}.listen{padding:5px 12px;font-size:13px}#fin .ft{font-size:28px}#fscore{margin:2px 0 6px}#fboard{font-size:11px;line-height:1.35;margin-bottom:8px}#fin .fl{margin-bottom:10px}#fin .fb button{padding:6px 18px;font-size:15px}}
+  @media (min-width:641px) and (max-height:900px){h1{font-size:clamp(30px,5vw,60px)}h1 br{display:none}.sub{margin-bottom:16px}#riders{margin-bottom:14px}.keys{margin-top:16px}}
+  @media (min-width:641px) and (max-height:560px){h1{font-size:28px}.sub{display:none}#pick{font-size:20px}#riders{margin-bottom:4px}#modes button,#tracks button{font-size:13px;padding:4px 10px}#chal{font-size:13px;margin-bottom:5px}#lb div:nth-of-type(n+4){display:none}#pname{font-size:13px;padding:4px 8px;margin-bottom:7px}#go{font-size:18px;padding:6px 20px}#msg:empty{display:none}}
+  /* телефон вертикально: сверху название и выбор райдера, в середине сам райдер, снизу кнопки */
+  @media (orientation:portrait) and (max-width:640px){
+    #overlay:not(.paused){padding:0;background:linear-gradient(180deg,rgba(18,10,42,.6) 0%,rgba(18,10,42,0) 24%,rgba(18,10,42,0) 50%,rgba(18,10,42,.7) 72%)}
+    #overlay:not(.paused) #panel{width:100%;height:100dvh;display:flex;flex-direction:column;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+    #overlay:not(.paused) h1{font-size:30px;margin:0 0 4px;text-shadow:3px 3px 0 #ff5fa8,5px 5px 0 #3a1470}
+    #overlay:not(.paused) h1 br{display:none}
+    #overlay:not(.paused) .sub{font-size:12px;margin-bottom:14px}
+    #overlay:not(.paused) #riders{margin:0 0 auto}
+    #overlay:not(.paused) #chips{display:none}
+    #pick button{padding:8px 14px}
+    #modes,#tracks{justify-content:center;margin-bottom:8px}
+    #lb{font-size:11px;line-height:1.45;margin-bottom:8px}#lb div:nth-of-type(n+4){display:none}
+    #pname{margin-bottom:12px;text-align:center}
+    #links{justify-content:center;margin-top:16px}
+    #overlay:not(.paused) .keys{margin-top:12px;font-size:10px;line-height:1.5;letter-spacing:1px}
+    #msg:empty{display:none}
+    body:has(#overlay:not(.hide):not(.paused)) #track{display:none}
+  }
+  @media (orientation:portrait) and (max-width:640px) and (max-height:740px){#overlay:not(.paused) .keys{display:none}}
 </style>
 </head>
 <body>
@@ -95,11 +141,13 @@
     <h1>Bass<br> Rider</h1>
     <div class="sub px">snow &middot; bass &middot; chill</div>
     <div id="riders"><div id="pick" class="px"><button id="prev" aria-label="Previous rider">&#9664;</button><span id="rname">BLAZE</span><button id="next" aria-label="Next rider">&#9654;</button></div><div id="chips"></div></div>
+    <div id="chal" class="px" hidden></div>
     <div id="modes" class="px"><button data-m="free">Free ride</button><button data-m="track">Pick a track</button></div>
     <div id="tracks" class="px"></div>
     <div id="lb" class="px"></div>
     <input id="pname" class="px" maxlength="12" placeholder="your name" autocomplete="off" spellcheck="false">
-    <button id="go">&#9654; Start</button><a id="customize" class="px" href="character.html">Customize</a>
+    <div id="acts"><button id="go">&#9654; Start</button><a id="customize" class="px" href="character.html">Customize</a></div>
+    <div id="links"><a class="listen" data-listen="menu" target="_blank" rel="noopener">&#9834; Listen to Ryda</a><a class="ig px" id="iglink" href="https://www.instagram.com/rydasound/" target="_blank" rel="noopener">@rydasound</a></div>
     <div class="keys px kb">&larr; &rarr; / A D &mdash; carve &nbsp;|&nbsp; in air &mdash; spin &nbsp;|&nbsp; &uarr; &darr; &mdash; flips<br>
       space &mdash; hop / grab &nbsp;|&nbsp; M &mdash; music &nbsp;|&nbsp; esc &mdash; pause &nbsp;|&nbsp; menu: &larr; &rarr; &mdash; rider<br>
     </div>
@@ -109,9 +157,9 @@
   </div>
 </div>
 
-<div id="fin" class="hide"><div class="box px"><div class="ft">FINISH</div><div id="fscore"></div><div id="fboard"></div><div class="fb"><button id="fretry">Retry</button><button id="fmenu">Menu</button></div></div></div>
+<div id="fin" class="hide"><div class="box px"><div class="ft">FINISH</div><div id="fscore"></div><div id="fchal"></div><div id="fboard"></div><div class="fl"><a class="listen" data-listen="finish" target="_blank" rel="noopener">&#9834; Listen</a><button class="listen share" id="fshare">Challenge a friend</button></div><div class="fb"><button id="fretry">Retry</button><button id="fmenu">Menu</button></div></div></div>
 <div id="fade"></div>
 
-<script type="module" src="main.js?v=20261213114820"></script>
+<script type="module" src="main.js?v=20261223195325"></script>
 </body>
 </html>
