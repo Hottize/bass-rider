@@ -3,7 +3,7 @@
 // руки балансируют, в воздухе при вращении/сальто персонаж берётся за доску.
 // Используется игрой (main.js) и стендом персонажа (character.html).
 import * as THREE from './lib/three.module.min.js';
-import { makeRider, LOOKS } from './art.js?v=20261223195325';
+import { makeRider, LOOKS } from './art.js?v=20261223195728';
 
 const V3 = THREE.Vector3, _Y = new V3(0, 1, 0), _d = new V3(), _p = new V3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
